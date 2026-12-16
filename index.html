@@ -413,6 +413,11 @@ const FIG={
     B:{hip:[110,120],t:-55,h:20,a:[60,110],l:[173,77],ft:215},
     bg:()=>ln(133,136,215,78)+ln(180,103,180,166)+ln(104,128,63,100,'pad')+ln(104,129,138,129,'pad')+ln(112,134,106,166)+ln(70,104,60,166),
     props:[['fn',J=>{const d=[.819,-.574],pp=[.574,.819],a=J.an_n,c=[a[0]+d[0]*10,a[1]+d[1]*10];return ln(c[0]-pp[0]*28,c[1]-pp[1]*28,c[0]+pp[0]*28,c[1]+pp[1]*28,'eq6')}]]},
+  gemelosPrensa:{
+    A:{hip:[110,120],t:-55,h:20,a:[60,110],l:[123,127],ft:215},
+    B:{hip:[110,120],t:-55,h:20,a:[60,110],l:[123,127],ft:158},
+    bg:()=>ln(133,136,215,78)+ln(180,103,180,166)+ln(104,128,63,100,'pad')+ln(104,129,138,129,'pad')+ln(112,134,106,166)+ln(70,104,60,166),
+    props:[['fn',J=>{const d=[.819,-.574],pp=[.574,.819],a=J.toe_n,c=[a[0]+d[0]*6,a[1]+d[1]*6];return ln(c[0]-pp[0]*28,c[1]-pp[1]*28,c[0]+pp[0]*28,c[1]+pp[1]*28,'eq6')}]]},
   extension:{
     A:{hip:[100,126],t:-5,a:[20,70],l:[88,3]},
     B:{hip:[100,126],t:-5,a:[20,70],l:[88,95]},
@@ -461,10 +466,10 @@ const DAYS=[
  {n:2,dia:'Miércoles',foco:'Pierna',items:[
   I('sentadilla','Sentadilla','Cuádriceps'),
   I('prensa','Prensa de piernas','Cuádriceps','Más volumen con menos carga en la espalda'),
+  I('gemelosPrensa','Gemelos en prensa','Gemelo','Piernas estiradas: sube y baja solo con los tobillos'),
   I('extension','Extensión de cuádriceps','Cuádriceps'),
   I('pesoMuerto','Peso muerto','Femoral / glúteo','Técnica antes que peso'),
   I('curlFem','Curl femoral tumbado','Femoral','Equilibra el trabajo de cuádriceps'),
-  I('gemelos','Elevación de gemelos','Gemelo'),
   I('aductores','Aductores en máquina','Aductores','Interior del muslo: cierra las piernas despacio'),
   I('abductores','Abductores en máquina','Glúteo medio','Abre las piernas sin balancear el cuerpo')]},
  {n:3,dia:'Jueves',foco:'Espalda y bíceps',items:[
