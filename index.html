@@ -199,7 +199,14 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .ph small.tm{color:var(--ink);font-weight:600;margin-top:4px}
 .ph+.prow{border-top:0}
 .pn{font-weight:600;font-size:16px;line-height:1.2}
+.regbar{display:flex;flex-wrap:wrap;gap:10px;margin:2px 0 14px}
+.regbar .wbtn{margin:0;font-size:15px;padding:0 16px}
+.wvb{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.up{font:700 13px/1 var(--body);color:#15803d;white-space:nowrap}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .up{color:var(--done)}}
+:root[data-theme="dark"] .up{color:var(--done)}
 </style>
+<div class="regbar"><button type="button" id="regSave" class="wbtn pri">Guardar registro</button><button type="button" id="regView" class="wbtn" hidden>Ver antiguo registro</button></div>
 <p class="kicker">Tiempos y pesos</p>
 <h1 class="title">Resumen</h1>
 <p class="lead">Lo que sueles tardar cada día y tu peso habitual. Toca Editar para cambiar un peso.</p>
@@ -237,6 +244,14 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .xr:first-child .xb i{background:var(--ink)}
 .sem{font-size:17px;font-weight:600;margin:4px 0 6px}
 .sem2{font-size:14px;color:var(--ink2);margin:6px 0 0;line-height:1.35}
+.rgd{font-family:var(--disp);font-weight:800;font-size:19px;text-transform:uppercase;letter-spacing:.02em;margin:14px 0 0}
+.rr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.rr:first-child{border-top:0}
+.rv{display:flex;align-items:baseline;gap:8px;white-space:nowrap}
+.rv b{font-family:var(--disp);font-weight:700;font-size:19px;font-variant-numeric:tabular-nums}
+.rv .up{font-size:14px}
+.sbtns{display:flex;gap:10px;margin-top:16px}
+.sbtns .wbtn{margin:0;flex:1}
 </style>
 <div id="sbk" class="sbk"></div>
 <div class="spanel" role="dialog" aria-modal="true" aria-labelledby="shT">
@@ -550,6 +565,24 @@ let W={},wdb=null,stepEd=null,listEd=[];
 try{const o=JSON.parse(localStorage.getItem(WKEY)||'{}');if(o&&typeof o==='object'&&!Array.isArray(o))W=o}catch(e){}
 const persistW=()=>{try{localStorage.setItem(WKEY,JSON.stringify(W))}catch(e){}};
 const kgOf=k=>W[k]&&typeof W[k].kg==='number'?W[k].kg:null;
+/* Registro: foto de tus pesos. Solo se guarda uno; al guardar otro se sustituye y se anota lo que has subido */
+const RKEYR='entreno-registro-v1';
+let REG=null;
+try{const o=JSON.parse(localStorage.getItem(RKEYR)||'null');if(o&&typeof o.at==='number'&&o.w&&typeof o.w==='object')REG=o}catch(e){}
+const persistR=()=>{try{if(REG)localStorage.setItem(RKEYR,JSON.stringify(REG));else localStorage.removeItem(RKEYR)}catch(e){}};
+const deltaOf=k=>{const v=kgOf(k);if(!REG||v==null||typeof REG.w[k]!=='number')return 0;return Math.round((v-REG.w[k])*100)/100};
+function pushR(){
+  if(!wdb||!REG)return;
+  const at=REG.at;
+  try{Promise.resolve(wdb.doc('registro/actual').set({at:at,w:REG.w,up:REG.up||{}})).then(function(){if(REG&&REG.at===at){delete REG.p;persistR()}}).catch(function(){})}catch(e){}
+}
+function onRemoteR(snap){
+  let best=null;
+  (snap.docs||[]).forEach(function(s){const x=s.data();if(x&&typeof x.at==='number'&&x.w&&typeof x.w==='object'&&(!best||x.at>best.at))best={at:x.at,w:x.w,up:x.up&&typeof x.up==='object'?x.up:{}}});
+  if(best&&(!REG||best.at>REG.at))REG=best;
+  else if(REG&&REG.p)pushR();
+  persistR();drawReg();refreshW();
+}
 function push(k){
   const w=W[k];if(!wdb||!w)return;
   const t=w.t,doc={k:k,kg:w.kg,t:t,dia:w.dia,ejercicio:w.ejercicio};
@@ -577,6 +610,7 @@ function connectDb(){
       wdb=db;
       db.collection('pesos').onSnapshot(onRemote,function(){});
       db.collection('tiempos').onSnapshot(onRemoteT,function(){});
+      db.collection('registro').onSnapshot(onRemoteR,function(){});
     }).catch(function(){});
   }catch(e){}
 }
@@ -594,6 +628,8 @@ function editor(d,it,compact){
     }else if(v!=null){
       el.innerHTML='<span class="wl">Peso habitual</span><b class="wv"></b><button class="wbtn" type="button" data-a="edit">Editar</button>';
       el.querySelector('.wv').textContent=fmt(v)+' kg';
+      const dl=compact?deltaOf(k):0;
+      if(dl>0){const w=el.querySelector('.wv'),box=document.createElement('span'),u=document.createElement('small');box.className='wvb';u.className='up';u.textContent='+'+fmt(dl)+' kg';w.replaceWith(box);box.appendChild(w);box.appendChild(u)}
     }else{
       el.innerHTML='<span class="wv none">—</span><button class="wbtn" type="button" data-a="edit">Añadir</button>';
     }
@@ -680,10 +716,14 @@ function exStats(i){
   return {rows:rows,runs:runs.length};
 }
 function mk(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+function sheetOpen(kicker,title,opener){
+  const b=$('shBody');b.textContent='';sheetOpener=opener||null;
+  $('shK').textContent=kicker;$('shT').textContent=title;
+  $('sheet').hidden=false;$('shX').focus();
+  return b;
+}
 function openSheet(i,opener){
-  const d=DAYS[i],st=exStats(i),b=$('shBody');
-  b.textContent='';sheetOpener=opener||null;
-  $('shK').textContent='Día '+d.n+' · '+d.dia;
+  const d=DAYS[i],st=exStats(i),b=sheetOpen('Día '+d.n+' · '+d.dia,'Tiempo por ejercicio',opener);
   if(!st.rows.length){
     b.appendChild(mk('p','sem','Todavía no hay tiempos por ejercicio de este día.'));
     b.appendChild(mk('p','sem2','Pulsa «Empezar entreno» al empezar y llega hasta el final del día: así se guarda cuánto tardas en cada ejercicio.'));
@@ -703,7 +743,59 @@ function openSheet(i,opener){
     b.appendChild(ul);
     b.appendChild(mk('p','sem2','Media de '+st.runs+(st.runs===1?' entreno':' entrenos')+'. Incluye el descanso entre series. No cuenta el calentamiento ni los ejercicios que saltas (menos de 10 s).'));
   }
-  $('sheet').hidden=false;$('shX').focus();
+}
+const fmtDay=at=>new Date(at).toLocaleDateString('es-ES',{day:'numeric',month:'short',year:'numeric'});
+function drawReg(){const v=$('regView');if(v)v.hidden=!REG}
+function flashSaved(){
+  const b=$('regSave');b.textContent='Guardado ✓';
+  clearTimeout(flashSaved.t);flashSaved.t=setTimeout(function(){b.textContent='Guardar registro'},2200);
+}
+function doSaveReg(){
+  const prev=REG,w={},up={};
+  DAYS.forEach(function(d,i){d.items.forEach(function(it){
+    const k=wkey(i,it),v=kgOf(k);
+    if(v==null)return;
+    w[k]=v;
+    if(prev&&typeof prev.w[k]==='number'){const x=Math.round((v-prev.w[k])*100)/100;if(x>0)up[k]=x}
+  })});
+  if(!Object.keys(w).length){
+    const b=sheetOpen('Todavía vacío','Guardar registro',$('regSave'));
+    b.appendChild(mk('p','sem','Todavía no hay pesos apuntados.'));
+    b.appendChild(mk('p','sem2','Añade algún peso habitual y vuelve a guardar el registro.'));
+    return;
+  }
+  REG={at:Date.now(),w:w,up:up,p:1};persistR();pushR();drawReg();refreshW();flashSaved();
+}
+function askSave(opener){
+  const b=sheetOpen('Sustituye al anterior','Guardar registro',opener);
+  b.appendChild(mk('p','sem','Se borrará el registro del '+fmtDay(REG.at)+' y se guardará uno nuevo con tus pesos de ahora.'));
+  b.appendChild(mk('p','sem2','Lo que hayas subido desde ese registro quedará marcado en verde en el nuevo.'));
+  const r=mk('div','sbtns'),ok=mk('button','wbtn pri','Guardar'),no=mk('button','wbtn','Cancelar');
+  ok.type='button';no.type='button';
+  ok.addEventListener('click',function(){closeSheet();doSaveReg()});
+  no.addEventListener('click',closeSheet);
+  r.appendChild(ok);r.appendChild(no);b.appendChild(r);
+}
+function openReg(opener){
+  if(!REG)return;
+  const b=sheetOpen('Antiguo registro','Registro del día '+fmtDay(REG.at),opener);
+  let any=false;
+  DAYS.forEach(function(d,i){
+    const rows=d.items.filter(it=>typeof REG.w[wkey(i,it)]==='number');
+    if(!rows.length)return;
+    any=true;
+    b.appendChild(mk('p','rgd','Día '+d.n+' · '+d.dia));
+    const ul=mk('ul','sl');
+    rows.forEach(function(it){
+      const k=wkey(i,it),li=mk('li','rr'),v=mk('span','rv');
+      v.appendChild(mk('b',null,fmt(REG.w[k])+' kg'));
+      if(REG.up&&REG.up[k]>0)v.appendChild(mk('small','up','+'+fmt(REG.up[k])+' kg'));
+      li.appendChild(mk('span','xn',it.name));li.appendChild(v);ul.appendChild(li);
+    });
+    b.appendChild(ul);
+  });
+  if(!any)b.appendChild(mk('p','sem','No había pesos apuntados.'));
+  else b.appendChild(mk('p','sem2','Lo que ves en verde es lo que subiste respecto al registro anterior.'));
 }
 function closeSheet(){
   const s=$('sheet');if(!s||s.hidden)return;
@@ -779,7 +871,7 @@ function renderPesos(){
     });
     box.appendChild(sec);
   });
-  show(pesosS);pesosS.scrollTop=0;
+  drawReg();show(pesosS);pesosS.scrollTop=0;
 }
 
 function renderHome(){
@@ -892,6 +984,8 @@ $('tabs').addEventListener('click',function(e){
 $('endBtn').addEventListener('click',renderHome);
 $('pdays').addEventListener('click',function(e){const b=e.target.closest('.vres');if(b)openSheet(+b.dataset.i,b)});
 $('shX').addEventListener('click',closeSheet);
+$('regSave').addEventListener('click',function(){if(REG)askSave(this);else doSaveReg()});
+$('regView').addEventListener('click',function(){openReg(this)});
 $('sbk').addEventListener('click',closeSheet);
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeSheet()});
 $('days').addEventListener('click',function(e){const b=e.target.closest('.day');if(b)startDay(+b.dataset.d,0)});
